@@ -238,7 +238,7 @@ namespace com.IvanMurzak.ReflectorNet
                     continue;
 
                 if (!parameter.ParameterType.IsInstanceOfType(finalParameters[i]))
-                    throw new ArgumentException($"Parameter '{parameter.Name}' type mismatch. Expected '{parameter.ParameterType.GetTypeId()}', but got '{finalParameters[i]?.GetType()}'.");
+                    throw new ArgumentException(TypeMismatch(parameter, finalParameters[i]));
             }
 
             return finalParameters;
@@ -263,70 +263,96 @@ namespace com.IvanMurzak.ReflectorNet
         }
 
         protected virtual object? GetParameterValue(Reflector reflector, ParameterInfo methodParameter, object? value)
+            => ConvertParameterValue(reflector, methodParameter, value);
+
+        // The conversion both GetParameterValue overloads share. Not virtual: a subclass overrides both overloads, so one must
+        // not reach the other's override.
+        private object? ConvertParameterValue(Reflector reflector, ParameterInfo parameter, object? value)
         {
-            var underlyingType = Nullable.GetUnderlyingType(methodParameter.ParameterType) ?? methodParameter.ParameterType;
+            var underlyingType = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
 
-            // Handle JsonElement conversion
-            if (value is JsonElement jsonElement)
-            {
-                // Coerce a raw JSON object/array into its raw JSON text when the target is `string`.
-                // This lets a `string` parameter that carries a "stringified JSON blob" (e.g. jsonPatch)
-                // accept BOTH a JSON string and a raw JSON object/array transparently. Without this,
-                // jsonElement.Deserialize<string>(...) throws on an object/array.
-                if (underlyingType == typeof(string) &&
-                    (jsonElement.ValueKind == JsonValueKind.Object || jsonElement.ValueKind == JsonValueKind.Array))
-                {
-                    return jsonElement.GetRawText();
-                }
-
-                var isPrimitive = TypeUtils.IsPrimitive(underlyingType);
-                if (!isPrimitive)
-                {
-                    // Handle stringified json
-                    if (JsonUtils.TryUnstringifyJson(jsonElement, out var unstringifiedJson))
-                    {
-                        value = unstringifiedJson;
-                        jsonElement = unstringifiedJson!.Value;
-                    }
-                }
-                try
-                {
-                    // Try #1: Parsing as the parameter type directly
-                    return jsonElement.Deserialize(
-                        returnType: methodParameter.ParameterType,
-                        options: _reflector.JsonSerializerOptions);
-                }
-                catch (Exception ex)
-                {
-                    try
-                    {
-                        // Try #2: Parsing as SerializedMember
-                        var serializedParameter = jsonElement.Deserialize<SerializedMember>();
-                        if (serializedParameter == null)
-                            throw new ArgumentException($"Failed to parse {nameof(SerializedMember)} for parameter '{methodParameter.Name}'.\nInput value: {jsonElement}\nOriginal exception: {ex.Message}");
-
-                        return _reflector.Deserialize(serializedParameter, fallbackType: methodParameter.ParameterType, logger: _logger);
-                    }
-                    catch (Exception ex2)
-                    {
-                        // If all parsing attempts fail, throw ArgumentException as expected by tests
-                        throw new ArgumentException($"Unable to convert value to parameter '{methodParameter.Name}' of type '{methodParameter.ParameterType.GetTypeId()}'.\nInput value: {jsonElement}\nOriginal exception: {ex.Message}\nSecond exception: {ex2.Message}");
-                    }
-                }
-            }
-            else
+            if (!(value is JsonElement jsonElement))
             {
                 if (underlyingType.IsInstanceOfType(value))
                     return value;
 
-                if (underlyingType.IsEnum)
-                {
-                    // Handle enum conversion for string values and return the provided parameter value
-                    return StringUtils.ConvertParameterStringToEnum(value, underlyingType, methodParameter.Name!);
-                }
+                if (value == null && (!parameter.ParameterType.IsValueType || underlyingType != parameter.ParameterType))
+                    return null;
 
-                throw new ArgumentException($"Parameter '{methodParameter.Name}' type mismatch. Expected '{methodParameter.ParameterType.GetTypeId()}', but got '{value?.GetType()}'.");
+                // Enum names keep their own error message
+                if (underlyingType.IsEnum && value is string)
+                    return StringUtils.ConvertParameterStringToEnum(value, underlyingType, parameter.Name!);
+
+                // Any other raw value (a resource URI parameter's text, float[] for a vector): the value an agent would send as JSON
+                jsonElement = RawToJson(parameter, value);
             }
+
+            // Coerce a raw JSON object/array into its raw JSON text when the target is `string`.
+            // This lets a `string` parameter that carries a "stringified JSON blob" (e.g. jsonPatch)
+            // accept BOTH a JSON string and a raw JSON object/array transparently. Without this,
+            // jsonElement.Deserialize<string>(...) throws on an object/array.
+            if (underlyingType == typeof(string) &&
+                (jsonElement.ValueKind == JsonValueKind.Object || jsonElement.ValueKind == JsonValueKind.Array))
+            {
+                return jsonElement.GetRawText();
+            }
+
+            // Handle stringified json
+            if (!TypeUtils.IsPrimitive(underlyingType) && JsonUtils.TryUnstringifyJson(jsonElement, out var unstringifiedJson))
+                jsonElement = unstringifiedJson!.Value;
+
+            try
+            {
+                // Try #1: Parsing as the parameter type directly
+                return jsonElement.Deserialize(
+                    returnType: parameter.ParameterType,
+                    options: _reflector.JsonSerializerOptions);
+            }
+            catch (Exception ex)
+            {
+                // Any JSON object parses as an empty SerializedMember, that is as the type's default value: a refused value
+                // which is not a SerializedMember must not reach Try #2.
+                if (!IsSerializedMember(jsonElement))
+                    throw new ArgumentException($"Invalid value for parameter '{parameter.Name}': {ex.Message}", ex);
+
+                try
+                {
+                    // Try #2: Parsing as SerializedMember
+                    var serializedParameter = jsonElement.Deserialize<SerializedMember>();
+                    return reflector.Deserialize(serializedParameter!, fallbackType: parameter.ParameterType, logger: _logger);
+                }
+                catch (Exception ex2)
+                {
+                    // If all parsing attempts fail, throw ArgumentException as expected by tests
+                    throw new ArgumentException($"Unable to convert value to parameter '{parameter.Name}' of type '{parameter.ParameterType.GetTypeId()}'.\nInput value: {jsonElement}\nOriginal exception: {ex.Message}\nSecond exception: {ex2.Message}");
+                }
+            }
+        }
+
+        private JsonElement RawToJson(ParameterInfo parameter, object? value)
+        {
+            try
+            {
+                if (value != null)
+                    return System.Text.Json.JsonSerializer.SerializeToElement(value, value.GetType(), _reflector.JsonSerializerOptions);
+            }
+            catch (Exception ex)
+            {
+                throw new ArgumentException(TypeMismatch(parameter, value), ex);
+            }
+            throw new ArgumentException(TypeMismatch(parameter, value));
+        }
+
+        private static string TypeMismatch(ParameterInfo parameter, object? value)
+            => $"Parameter '{parameter.Name}' type mismatch. Expected '{parameter.ParameterType.GetTypeId()}', but got '{value?.GetType()}'.";
+
+        // SerializedMember's own keys: one only it has ('value', 'fields', 'props'), or 'typeName' with no foreign key beside it.
+        // 'name' alone says neither a type nor a value.
+        private static bool IsSerializedMember(JsonElement json)
+        {
+            var shape = SerializedMemberShape.Classify(json);
+            return shape.StructuralKeyCount > 0
+                || (shape.Kind == SerializedMemberShapeKind.SerializedMember && json.TryGetProperty(nameof(SerializedMember.typeName), out _));
         }
 
         protected virtual object?[]? BuildParameters(Reflector reflector, IReadOnlyDictionary<string, object?>? namedParameters)
@@ -349,7 +375,7 @@ namespace com.IvanMurzak.ReflectorNet
                     continue;
 
                 if (!parameter.ParameterType.IsInstanceOfType(finalParameters[i]))
-                    throw new ArgumentException($"Parameter '{parameter.Name}' type mismatch. Expected '{parameter.ParameterType.GetTypeId()}', but got '{finalParameters[i]?.GetType()}'.");
+                    throw new ArgumentException(TypeMismatch(parameter, finalParameters[i]));
             }
 
             return finalParameters;
@@ -357,70 +383,9 @@ namespace com.IvanMurzak.ReflectorNet
 
         protected virtual object? GetParameterValue(Reflector reflector, ParameterInfo parameter, IReadOnlyDictionary<string, object?>? namedParameters)
         {
-            var underlyingType = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
-
             if (namedParameters != null && namedParameters.TryGetValue(parameter.Name!, out var value))
             {
-                if (value is JsonElement jsonElement)
-                {
-                    // Coerce a raw JSON object/array into its raw JSON text when the target is `string`.
-                    // This lets a `string` parameter that carries a "stringified JSON blob" (e.g. jsonPatch)
-                    // accept BOTH a JSON string and a raw JSON object/array transparently. Without this,
-                    // jsonElement.Deserialize<string>(...) throws on an object/array.
-                    if (underlyingType == typeof(string) &&
-                        (jsonElement.ValueKind == JsonValueKind.Object || jsonElement.ValueKind == JsonValueKind.Array))
-                    {
-                        return jsonElement.GetRawText();
-                    }
-
-                    var isPrimitive = TypeUtils.IsPrimitive(underlyingType);
-                    if (!isPrimitive)
-                    {
-                        // Handle stringified json
-                        if (JsonUtils.TryUnstringifyJson(jsonElement, out var unstringifiedJson))
-                        {
-                            value = unstringifiedJson;
-                            jsonElement = unstringifiedJson!.Value;
-                        }
-                    }
-                    try
-                    {
-                        // Try #1: Parsing as the parameter type directly
-                        return jsonElement.Deserialize(
-                            returnType: parameter.ParameterType,
-                            options: _reflector.JsonSerializerOptions);
-                    }
-                    catch (Exception ex)
-                    {
-                        // Try #2: Parsing as SerializedMember
-                        try
-                        {
-                            var serializedParameter = jsonElement.Deserialize<SerializedMember>();
-                            if (serializedParameter == null)
-                                throw new ArgumentException($"Failed to parse {nameof(SerializedMember)} for parameter '{parameter.Name}'.\nInput value: {jsonElement}\nOriginal exception: {ex.Message}");
-
-                            return reflector.Deserialize(serializedParameter, fallbackType: parameter.ParameterType, logger: _logger);
-                        }
-                        catch (Exception ex2)
-                        {
-                            // If all parsing attempts fail, throw ArgumentException as expected by tests
-                            throw new ArgumentException($"Unable to convert value to parameter '{parameter.Name}' of type '{parameter.ParameterType.GetTypeId()}'.\nInput value: {jsonElement}\nOriginal exception: {ex.Message}\nSecond exception: {ex2.Message}");
-                        }
-                    }
-                }
-                else
-                {
-                    if (underlyingType.IsInstanceOfType(value))
-                        return value;
-
-                    if (underlyingType.IsEnum)
-                    {
-                        // Handle enum conversion for string values and return the provided parameter value
-                        return StringUtils.ConvertParameterStringToEnum(value, underlyingType, parameter.Name!);
-                    }
-
-                    throw new ArgumentException($"Parameter '{parameter.Name}' type mismatch. Expected '{parameter.ParameterType.GetTypeId()}', but got '{value?.GetType()}'.");
-                }
+                return ConvertParameterValue(reflector, parameter, value);
             }
             else if (parameter.HasDefaultValue)
             {
