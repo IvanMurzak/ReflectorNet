@@ -19,6 +19,8 @@
     <RepositoryUrl>https://github.com/IvanMurzak/ReflectorNet</RepositoryUrl>
     <PackageProjectUrl>https://github.com/IvanMurzak/ReflectorNet</PackageProjectUrl>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <!-- A stable version must not depend on the -dev McpPlugin of prerelease-packages/: it could never be restored. -->
+    <WarningsAsErrors>$(WarningsAsErrors);NU5104</WarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
