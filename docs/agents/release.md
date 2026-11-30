@@ -6,8 +6,10 @@
 ## The facade's release
 
 Version 6.0.0, after McpPlugin's: pin the published McpPlugin, delete `prerelease-packages/` and its entry in `Directory.Build.props`, set
-`<Version>` to 6.0.0, then dispatch. Packing a stable version with a `-dev` McpPlugin fails (NU5104). A McpPlugin with MCPP001 refuses a
-`ReflectorNet.dll` below 6.0.0, the facade's own too: the pin and the version move together.
+`<Version>` to 6.0.0 — all in one commit — then dispatch. Packing a stable version with a `-dev` McpPlugin fails (NU5104). A McpPlugin with MCPP001
+refuses a `ReflectorNet.dll` whose assembly version is below 6.0.0, the facade's own too: `<AssemblyVersion>` is 6.0.0.0 for that (it stays, whatever
+`<Version>` is), and the message of MCPP001 sends users to the package 6.0.0, so no lower one may be released. `-dev` versions are not
+written to `<Version>`: `commands/bump-version.ps1` reads digits and dots only.
 
 ## Versioning
 

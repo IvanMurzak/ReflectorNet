@@ -10,6 +10,9 @@
     <!-- NuGet Package Information -->
     <PackageId>com.IvanMurzak.ReflectorNet</PackageId>
     <Version>5.7.0</Version>
+    <!-- What MCPP001 of McpPlugin looks at: below 6.0.0 it is the old library. The package's own <Version> is set by the release (docs/agents/release.md);
+         until then 5.7.0 is never packed (NU5104). Leave this one at 6.0.0.0 for every 6.x: references to 5.7.0 bind to any newer one. -->
+    <AssemblyVersion>6.0.0.0</AssemblyVersion>
     <Authors>Ivan Murzak</Authors>
     <Copyright>Copyright © Ivan Murzak 2025</Copyright>
     <Description>Discontinued: type forwards for assemblies compiled against ReflectorNet 5. Its JSON Schema, JSON and method-invocation code now is in com.IvanMurzak.McpPlugin.Common and com.IvanMurzak.McpPlugin (same namespaces); its object layer (SerializedMember, reflection converters) is gone. Reference those packages instead.</Description>
@@ -30,7 +33,7 @@
 
   <!-- Type forwards only (Forwards.cs): the code is in McpPlugin.Common and McpPlugin, which no longer depend on this package. -->
   <ItemGroup>
-    <PackageReference Include="com.IvanMurzak.McpPlugin" Version="8.26.2-dev.218c1cc" />
+    <PackageReference Include="com.IvanMurzak.McpPlugin" Version="8.26.2-dev.cfb99ed" />
   </ItemGroup>
 
 </Project>
