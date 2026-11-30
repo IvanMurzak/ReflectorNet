@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -277,7 +278,7 @@ namespace com.IvanMurzak.ReflectorNet
                     return value;
 
                 if (value == null)
-                    return !parameter.ParameterType.IsValueType || underlyingType != parameter.ParameterType
+                    return !parameter.ParameterType.IsByRef && (!parameter.ParameterType.IsValueType || underlyingType != parameter.ParameterType)
                         ? null
                         : throw new ArgumentException(TypeMismatch(parameter, value));
 
@@ -285,7 +286,7 @@ namespace com.IvanMurzak.ReflectorNet
                 if (underlyingType.IsEnum && value is string)
                     return StringUtils.ConvertParameterStringToEnum(value, underlyingType, parameter.Name!);
 
-                // Any other raw value (a resource URI parameter's text, float[] for a vector): the value an agent would send as JSON
+                // Other raw data (a resource URI parameter's text, float[] for a vector): the value an agent would send as JSON
                 jsonElement = RawToJson(parameter, value);
             }
 
@@ -332,8 +333,13 @@ namespace com.IvanMurzak.ReflectorNet
             }
         }
 
+        // Text, primitives, collections and JSON. An object of another class is not data: JSON would give the parameter's class
+        // just the members that happen to have the same name.
         private JsonElement RawToJson(ParameterInfo parameter, object value)
         {
+            if (!(TypeUtils.IsPrimitive(value.GetType()) || value is IEnumerable || value is JsonNode || value is JsonDocument))
+                throw new ArgumentException(TypeMismatch(parameter, value));
+
             try
             {
                 return System.Text.Json.JsonSerializer.SerializeToElement(value, value.GetType(), _reflector.JsonSerializerOptions);
@@ -347,13 +353,15 @@ namespace com.IvanMurzak.ReflectorNet
         private static string TypeMismatch(ParameterInfo parameter, object? value)
             => $"Parameter '{parameter.Name}' type mismatch. Expected '{parameter.ParameterType.GetTypeId()}', but got '{value?.GetType()}'.";
 
-        // SerializedMember's own keys: one only it has ('value', 'fields', 'props'), or 'typeName' with no foreign key beside it.
+        // SerializedMember's own keys: one only it has ('value', 'fields', 'props'), or a 'typeName' with no foreign key beside it.
         // 'name' alone says neither a type nor a value.
         private static bool IsSerializedMember(JsonElement json)
         {
             var shape = SerializedMemberShape.Classify(json);
             return shape.StructuralKeyCount > 0
-                || (shape.Kind == SerializedMemberShapeKind.SerializedMember && json.TryGetProperty(nameof(SerializedMember.typeName), out _));
+                || (shape.Kind == SerializedMemberShapeKind.SerializedMember
+                    && json.TryGetProperty(nameof(SerializedMember.typeName), out var typeName)
+                    && typeName.ValueKind == JsonValueKind.String && typeName.GetString()!.Length > 0);
         }
 
         protected virtual object?[]? BuildParameters(Reflector reflector, IReadOnlyDictionary<string, object?>? namedParameters)

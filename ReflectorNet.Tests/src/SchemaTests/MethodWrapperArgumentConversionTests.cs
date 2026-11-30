@@ -73,7 +73,7 @@ namespace com.IvanMurzak.ReflectorNet.Tests.SchemaTests
 
         public sealed class Poco { public int A { get; set; } public string? B { get; set; } }
         public interface IThing { }
-        public sealed class Unserializable { public int Value => throw new InvalidOperationException("boom"); }
+        public sealed class OtherPoco { public int A { get; set; } = 1; }
 
         public static class Methods
         {
@@ -102,6 +102,7 @@ namespace com.IvanMurzak.ReflectorNet.Tests.SchemaTests
             public static SerializedMember? OfMember(SerializedMember? v) => v;
             public static SerializedMemberList? OfMembers(SerializedMemberList? v) => v;
             public static int OfDefault(int v = 7) => v;
+            public static int OfRef(ref int v) => v;
         }
 
         static Reflector CreateReflector()
@@ -196,6 +197,7 @@ namespace com.IvanMurzak.ReflectorNet.Tests.SchemaTests
         [InlineData(nameof(Methods.OfInt))]
         [InlineData(nameof(Methods.OfEnum))]
         [InlineData(nameof(Methods.OfVec))]
+        [InlineData(nameof(Methods.OfRef))]
         public async Task RawNull_IsRefusedForAValueType(string method)
             => Assert.Contains("type mismatch. Expected '", await Refused(method, null));
 
@@ -211,7 +213,27 @@ namespace com.IvanMurzak.ReflectorNet.Tests.SchemaTests
 
         [Fact]
         public async Task RawValue_ThatCannotBecomeJson_IsATypeMismatch()
-            => Assert.Contains("type mismatch. Expected '", await Refused(nameof(Methods.OfInt), new Unserializable()));
+            => Assert.Contains("type mismatch. Expected '", await Refused(nameof(Methods.OfVec), new[] { float.NaN }));
+
+        [Fact]
+        public async Task RawObject_OfAnotherClass_IsATypeMismatch()
+        {
+            // JSON would give it: {"A":1} reads as a Poco
+            Assert.Contains("type mismatch. Expected '", await Refused(nameof(Methods.OfPoco), new OtherPoco()));
+            Assert.Contains("type mismatch. Expected '", await Refused(nameof(Methods.OfString), new OtherPoco()));
+            var member = SerializedMember.FromValue(CreateReflector(), typeof(Poco), new Poco { A = 4 }, "v");
+            Assert.Contains("type mismatch. Expected '", await Refused(nameof(Methods.OfPoco), member));
+        }
+
+        [Fact]
+        public async Task RawJson_IsConverted()
+        {
+            var node = System.Text.Json.Nodes.JsonNode.Parse("{\"x\":1,\"y\":2,\"z\":3}")!;
+            Assert.Equal(new Vec(1, 2, 3), await Call(nameof(Methods.OfVec), node));
+            Assert.Equal(new Vec(1, 2, 3), await Call(nameof(Methods.OfVec), JsonDocument.Parse(node.ToJsonString())));
+            Assert.Equal(5, await Call(nameof(Methods.OfInt), System.Text.Json.Nodes.JsonValue.Create(5)));
+            Assert.Equal(1, Assert.IsType<Poco>(await Wrap(nameof(Methods.OfPoco)).Invoke(new Dictionary<string, int> { ["A"] = 1 })).A);
+        }
 
         #endregion
 
@@ -226,6 +248,8 @@ namespace com.IvanMurzak.ReflectorNet.Tests.SchemaTests
         [InlineData(nameof(Methods.OfVec), "{\"name\":\"a\",\"x\":1}", "a Vec has no member 'name'")]
         [InlineData(nameof(Methods.OfVec), "{\"typeName\":\"a\",\"x\":1}", "a Vec has no member 'typeName'")]
         [InlineData(nameof(Methods.OfVec), "{\"name\":\"a\"}", "a Vec has no member 'name'")]
+        [InlineData(nameof(Methods.OfVec), "{\"typeName\":\"\"}", "a Vec has no member 'typeName'")]
+        [InlineData(nameof(Methods.OfVec), "{\"typeName\":null}", "a Vec has no member 'typeName'")]
         // Not an object
         [InlineData(nameof(Methods.OfVec), "true", "a Vec cannot be True")]
         [InlineData(nameof(Methods.OfVec), "[1,2]", "a Vec has 3 numbers")]
