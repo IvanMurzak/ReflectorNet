@@ -28,7 +28,7 @@
 
   <!-- Type forwards only (Forwards.cs): the code is in McpPlugin.Common and McpPlugin, which no longer depend on this package. -->
   <ItemGroup>
-    <PackageReference Include="com.IvanMurzak.McpPlugin" Version="8.26.2-dev.6b84d12" />
+    <PackageReference Include="com.IvanMurzak.McpPlugin" Version="8.26.2-dev.218c1cc" />
   </ItemGroup>
 
 </Project>
