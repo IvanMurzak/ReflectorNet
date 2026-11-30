@@ -1,0 +1,10 @@
+<Project>
+
+  <!-- TEMPORARY pre-release feed: McpPlugin is integrated unreleased as -dev packages committed under prerelease-packages/
+       (built from MCP-Plugin-dotnet integration/rn-retire, 6b84d12). Before a release: pin the published McpPlugin in
+       ReflectorNet/ReflectorNet.csproj, delete prerelease-packages/, this file and the .gitignore exception. -->
+  <PropertyGroup>
+    <RestoreAdditionalProjectSources>$(RestoreAdditionalProjectSources);$(MSBuildThisFileDirectory)prerelease-packages</RestoreAdditionalProjectSources>
+  </PropertyGroup>
+
+</Project>
