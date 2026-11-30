@@ -276,8 +276,10 @@ namespace com.IvanMurzak.ReflectorNet
                 if (underlyingType.IsInstanceOfType(value))
                     return value;
 
-                if (value == null && (!parameter.ParameterType.IsValueType || underlyingType != parameter.ParameterType))
-                    return null;
+                if (value == null)
+                    return !parameter.ParameterType.IsValueType || underlyingType != parameter.ParameterType
+                        ? null
+                        : throw new ArgumentException(TypeMismatch(parameter, value));
 
                 // Enum names keep their own error message
                 if (underlyingType.IsEnum && value is string)
@@ -308,13 +310,14 @@ namespace com.IvanMurzak.ReflectorNet
                     returnType: parameter.ParameterType,
                     options: _reflector.JsonSerializerOptions);
             }
+            catch (Exception ex) when (!IsSerializedMember(jsonElement))
+            {
+                throw new ArgumentException($"Invalid value for parameter '{parameter.Name}': {ex.Message}", ex);
+            }
             catch (Exception ex)
             {
-                // Any JSON object parses as an empty SerializedMember, that is as the type's default value: a refused value
-                // which is not a SerializedMember must not reach Try #2.
-                if (!IsSerializedMember(jsonElement))
-                    throw new ArgumentException($"Invalid value for parameter '{parameter.Name}': {ex.Message}", ex);
-
+                // Only for a value of that shape: Try #2 ignores unknown keys (callers rely on it), so any other JSON object
+                // would parse as an empty SerializedMember, which is the type's default value.
                 try
                 {
                     // Try #2: Parsing as SerializedMember
@@ -329,18 +332,16 @@ namespace com.IvanMurzak.ReflectorNet
             }
         }
 
-        private JsonElement RawToJson(ParameterInfo parameter, object? value)
+        private JsonElement RawToJson(ParameterInfo parameter, object value)
         {
             try
             {
-                if (value != null)
-                    return System.Text.Json.JsonSerializer.SerializeToElement(value, value.GetType(), _reflector.JsonSerializerOptions);
+                return System.Text.Json.JsonSerializer.SerializeToElement(value, value.GetType(), _reflector.JsonSerializerOptions);
             }
             catch (Exception ex)
             {
                 throw new ArgumentException(TypeMismatch(parameter, value), ex);
             }
-            throw new ArgumentException(TypeMismatch(parameter, value));
         }
 
         private static string TypeMismatch(ParameterInfo parameter, object? value)
