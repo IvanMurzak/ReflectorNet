@@ -91,14 +91,14 @@ jobs:
           files: "**/TestResults/*.trx"
           check_name: "Test Results"
           large_files: true
-      # The root's own pack, by the release recipe (deploy.yml) at the lock's ws version. The SAME
+      # The facade's own pack, by the release recipe (deploy.yml) at the lock's ws version. The SAME
       # CHAIN_BUILD_PROPS as the Build step: `pack --no-build -p:Version=X` after a build at Y names
       # the file X but stamps Y into the DLL, and `record` reads both.
       - name: chain pack
         if: env.CHAIN_ACTIVE == '1'
         run: dotnet pack ReflectorNet/ReflectorNet.csproj --no-build --configuration Release --output .artifacts/nuget ${{ env.CHAIN_BUILD_PROPS }}
       # The nupkg is deliberately NOT uploaded: chain artifacts are kept to small, essential files,
-      # and no leg downloads it — consumer legs self-build ReflectorNet from the lock's sha. Its
+      # and no leg downloads it: nothing in the chain consumes ReflectorNet. Its
       # name, version, size and sha256 go into the leg record's warnings[] instead (`record --warn`).
       - name: chain pack evidence
         if: env.CHAIN_ACTIVE == '1'
@@ -115,7 +115,7 @@ jobs:
           evidence="pack nupkg=$(basename "$pkg") version=${CHAIN_WS_VERSION} bytes=${size} sha256=${sha}"
           echo "chain: $evidence"
           echo "CHAIN_PACK_EVIDENCE=$evidence" >> "$GITHUB_ENV"
-      # No --edges: a root's record proves its OWN pack. Exits 3 on any identity failure, so this job
+      # No --edges: the record proves the McpPlugin it restored AND its own pack (chain_feed v14, `packs_own`). Exits 3 on any identity failure, so this job
       # is RED even when the tests passed. On a chain run whose evidence step did not run (a failed
       # build, say) CHAIN_PACK_EVIDENCE is unset and `record` drops the blank --warn; on an ordinary
       # run `record` exits before reading it.
