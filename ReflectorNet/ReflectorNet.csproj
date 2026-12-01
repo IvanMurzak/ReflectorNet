@@ -10,7 +10,7 @@
     <!-- NuGet Package Information -->
     <PackageId>com.IvanMurzak.ReflectorNet</PackageId>
     <Version>6.0.0</Version>
-    <!-- What MCPP001 of McpPlugin looks at: below 6.0.0 it is the old library. The package's own <Version> is set by the release (docs/agents/release.md);
+    <!-- What MCPP001 of McpPlugin looks at: below 6.0.0 it is the old library. The package's own version is set by the release (docs/agents/release.md);
          until then 5.7.0 is never packed (NU5104). Leave this one at 6.0.0.0 for every 6.x: references to 5.7.0 bind to any newer one. -->
     <AssemblyVersion>6.0.0.0</AssemblyVersion>
     <Authors>Ivan Murzak</Authors>
