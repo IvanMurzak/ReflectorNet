@@ -9,7 +9,7 @@
 
     <!-- NuGet Package Information -->
     <PackageId>com.IvanMurzak.ReflectorNet</PackageId>
-    <Version>5.7.0</Version>
+    <Version>6.0.0</Version>
     <!-- What MCPP001 of McpPlugin looks at: below 6.0.0 it is the old library. The package's own <Version> is set by the release (docs/agents/release.md);
          until then 5.7.0 is never packed (NU5104). Leave this one at 6.0.0.0 for every 6.x: references to 5.7.0 bind to any newer one. -->
     <AssemblyVersion>6.0.0.0</AssemblyVersion>
@@ -22,7 +22,6 @@
     <RepositoryUrl>https://github.com/IvanMurzak/ReflectorNet</RepositoryUrl>
     <PackageProjectUrl>https://github.com/IvanMurzak/ReflectorNet</PackageProjectUrl>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-    <!-- A stable version must not depend on the -dev McpPlugin of prerelease-packages/: it could never be restored. -->
     <WarningsAsErrors>$(WarningsAsErrors);NU5104</WarningsAsErrors>
   </PropertyGroup>
 
@@ -33,7 +32,7 @@
 
   <!-- Type forwards only (Forwards.cs): the code is in McpPlugin.Common and McpPlugin, which no longer depend on this package. -->
   <ItemGroup>
-    <PackageReference Include="com.IvanMurzak.McpPlugin" Version="8.26.2-dev.cfb99ed" />
+    <PackageReference Include="com.IvanMurzak.McpPlugin" Version="9.0.0" />
   </ItemGroup>
 
 </Project>

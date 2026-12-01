@@ -19,6 +19,5 @@ dotnet pack ReflectorNet/ReflectorNet.csproj --configuration Release --output ./
 - `ReflectorNet.Tests/` — runs it against this repo's ReflectorNet and compares with 5.7.0; `PublicTypes-5.7.0.txt` says where
   every public type of 5.7.0 is, `RemovedMembers-5.7.0.txt` which members of the moved ones are gone (a type or member moved or
   removed in MCP-Plugin-dotnet changes these lists and `Forwards.cs`).
-- `prerelease-packages/` — temporary: the unreleased McpPlugin packages the facade depends on (`Directory.Build.props`).
 - `commands/` — maintainer PowerShell scripts (version bump, release notes).
 - `.github/workflows/` — PR build/test (`pull_request.yml`) and the dispatch-only release (`docs/agents/release.md`).
