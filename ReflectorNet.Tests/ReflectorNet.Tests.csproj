@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
@@ -6,7 +6,6 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,12 +15,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Using Include="Xunit" />
+    <ProjectReference Include="..\ReflectorNet\ReflectorNet.csproj" />
+    <!-- Unity's facade: built, not referenced (another path, so that it is another item). -->
+    <ProjectReference Include="..\ReflectorNet\.\ReflectorNet.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" SetTargetFramework="TargetFramework=netstandard2.1" />
+    <!-- Built, not referenced: it references the published ReflectorNet 5.7.0 and is loaded from its own folder. -->
+    <ProjectReference Include="..\ReflectorNet.Compat\ReflectorNet.Compat.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" UndefineProperties="TargetFramework" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ReflectorNet\ReflectorNet.csproj" />
-    <ProjectReference Include="..\ReflectorNet.Tests.OuterAssembly\ReflectorNet.Tests.OuterAssembly.csproj" />
+    <None Include="PublicTypes-5.7.0.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="RemovedMembers-5.7.0.txt" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyMetadata Include="UnityFacade" Value="$(MSBuildThisFileDirectory)../ReflectorNet/bin/$(Configuration)/netstandard2.1/ReflectorNet.dll" />
+    <AssemblyMetadata Include="CompatDirectory" Value="$(MSBuildThisFileDirectory)../ReflectorNet.Compat/bin/$(Configuration)" />
   </ItemGroup>
 
 </Project>

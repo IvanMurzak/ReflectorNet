@@ -160,6 +160,7 @@ DocProject/Help/html
 
 # NuGet Packages
 *.nupkg
+!prerelease-packages/*.nupkg
 *.nuget.g.props
 *.nuget.g.targets
 *.nuget.cache

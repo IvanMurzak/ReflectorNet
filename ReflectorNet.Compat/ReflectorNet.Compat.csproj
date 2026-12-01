@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What an assembly compiled against ReflectorNet 5.7.0 (and the last McpPlugin on it) looks like (a Unity or Godot plugin built before the move).
+       ReflectorNet.Tests loads the built file and runs it against this repo's ReflectorNet. -->
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net8.0</TargetFrameworks>
+    <LangVersion>10.0</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>com.IvanMurzak.ReflectorNet.Compat</RootNamespace>
+    <!-- ReflectorNet 5.7.0 and McpPlugin 8.26.1 next to it: the tests compare what they give with what the facade gives. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="com.IvanMurzak.ReflectorNet" Version="[5.7.0]" />
+    <PackageReference Include="com.IvanMurzak.McpPlugin" Version="[8.26.1]" />
+  </ItemGroup>
+
+</Project>

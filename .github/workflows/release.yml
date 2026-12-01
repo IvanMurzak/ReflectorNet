@@ -51,6 +51,25 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      # The facade pins McpPlugin. A `-dev` pin or the local feed it restores from would publish a
+      # package users cannot restore; MCP-Plugin-dotnet refuses the same with its dependency guard.
+      - name: Dependency guard (no pre-release pin, no local feed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -nE '<PackageReference [^>]*Version="[^"]*-' ReflectorNet/ReflectorNet.csproj; then
+            echo "::error::ReflectorNet.csproj pins a pre-release package; pin the published McpPlugin first."; exit 1
+          fi
+          if [ -d prerelease-packages ] || grep -qs prerelease-packages Directory.Build.props; then
+            echo "::error::prerelease-packages/ (or its Directory.Build.props source) is still here; delete it first."; exit 1
+          fi
+          version=$(grep -oP 'Include="com\.IvanMurzak\.McpPlugin" Version="\K[^"]+' ReflectorNet/ReflectorNet.csproj || true)
+          if [ -z "$version" ]; then echo "::error::no com.IvanMurzak.McpPlugin pin found in ReflectorNet.csproj."; exit 1; fi
+          curl -fsS --retry 5 --retry-all-errors --max-time 30 "https://api.nuget.org/v3-flatcontainer/com.ivanmurzak.mcpplugin/index.json" \
+            | jq -e --arg v "$version" 'any(.versions[]; . == $v)' > /dev/null \
+            || { echo "::error::com.IvanMurzak.McpPlugin $version is not published on nuget.org (or nuget.org is unreachable)."; exit 1; }
+          echo "OK  com.IvanMurzak.McpPlugin $version"
+
       - name: Get version from ReflectorNet.csproj
         id: get_version
         shell: bash
