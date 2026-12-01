@@ -63,10 +63,11 @@ jobs:
           if [ -d prerelease-packages ] || grep -qs prerelease-packages Directory.Build.props; then
             echo "::error::prerelease-packages/ (or its Directory.Build.props source) is still here; delete it first."; exit 1
           fi
-          version=$(grep -oP 'Include="com\.IvanMurzak\.McpPlugin" Version="\K[^"]+' ReflectorNet/ReflectorNet.csproj)
-          curl -fsS --max-time 30 "https://api.nuget.org/v3-flatcontainer/com.ivanmurzak.mcpplugin/index.json" \
+          version=$(grep -oP 'Include="com\.IvanMurzak\.McpPlugin" Version="\K[^"]+' ReflectorNet/ReflectorNet.csproj || true)
+          if [ -z "$version" ]; then echo "::error::no com.IvanMurzak.McpPlugin pin found in ReflectorNet.csproj."; exit 1; fi
+          curl -fsS --retry 5 --retry-all-errors --max-time 30 "https://api.nuget.org/v3-flatcontainer/com.ivanmurzak.mcpplugin/index.json" \
             | jq -e --arg v "$version" 'any(.versions[]; . == $v)' > /dev/null \
-            || { echo "::error::com.IvanMurzak.McpPlugin $version is not published on nuget.org."; exit 1; }
+            || { echo "::error::com.IvanMurzak.McpPlugin $version is not published on nuget.org (or nuget.org is unreachable)."; exit 1; }
           echo "OK  com.IvanMurzak.McpPlugin $version"
 
       - name: Get version from ReflectorNet.csproj
